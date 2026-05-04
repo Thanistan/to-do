@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>To - Do list</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --background: #09090b;
+      --foreground: #fafafa;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --secondary: #27272a;
+      --muted: #27272a;
+      --muted-foreground: #71717a;
+      --card: #18181b;
+      --border: #3f3f46;
+      --input: #27272a;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --radius: 0.75rem;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--background);
+      color: var(--foreground);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #bg-gradient {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(59,130,246,0.08) 0%, transparent 60%);
+      z-index: 0;
+    }
+
+    .app-wrapper {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      width: 100%;
+      border-bottom: 1px solid rgba(63,63,70,0.5);
+      background: rgba(24,24,27,0.4);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .header-inner {
+      max-width: 672px;
+      margin: 0 auto;
+      padding: 0 1rem;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+   
+    .app-name {
+      font-size: 1.125rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--foreground);
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      color: var(--muted-foreground);
+      background: rgba(39,39,42,0.6);
+      padding: 4px 10px;
+      border-radius: 9999px;
+      border: 1px solid rgba(63,63,70,0.5);
+    }
+
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--primary);
+      animation: pulseBlue 1.5s ease infinite;
+    }
+
+    /* Main */
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 672px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 4rem;
+    }
+
+    /* Toast */
+    #toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 16px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: #27272a;
+      border: 1px solid #3f3f46;
+      color: #fafafa;
+      font-size: 0.8125rem;
+      font-family: 'DM Sans', sans-serif;
+      padding: 10px 14px;
+      border-radius: 10px;
+      min-width: 200px;
+      max-width: 320px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      animation: slideUp 0.2s ease forwards;
+      pointer-events: auto;
+    }
+
+    .toast.toast-success { border-left: 3px solid var(--emerald); }
+    .toast.toast-error   { border-left: 3px solid var(--red); }
+    .toast.toast-info    { border-left: 3px solid var(--primary); }
+    .toast.toast-exit    { animation: slideOut 0.2s ease forwards; }
+
+    /* Notification Banner */
+    #notif-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      background: rgba(59,130,246,0.1);
+      border: 1px solid rgba(59,130,246,0.2);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      animation: slideDown 0.2s ease forwards;
+    }
+
+    #notif-banner.hidden { display: none; }
+
+    .banner-icon { flex-shrink: 0; color: var(--primary); margin-top: 2px; }
+    .banner-content { flex: 1; min-width: 0; }
+    .banner-title { font-size: 0.875rem; font-weight: 500; color: var(--foreground); }
+    .banner-desc { font-size: 0.75rem; color: var(--muted-foreground); margin-top: 2px; }
+    .banner-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    .btn-enable {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--primary-foreground);
+      background: var(--primary);
+      border: none;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.15s;
+      font-family: 'DM Sans', sans-serif;
+    }
+
+    .btn-enable:hover { background: rgba(59,130,246,0.85); }
+    .btn-enable:active { transform: scale(0.95); }
+
+    .btn-dismiss {
+      background: none;
+      border: none;
+      color: var(--muted-foreground);
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 6px;
+      transition: color 0.15s, background 0.15s;
+      line-height: 1;
+    }
+
+    .btn-dismiss:hover { color: var(--foreground); background: rgba(39,39,42,0.6); }
+
+    /* Stats Bar */
+    #stats-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 24px;
+      animation: fadeIn 0.3s ease forwards;
+    }
+
+    .stat-card {
+      border: 1px solid;
+      border-radius: var(--radius);
+      padding: 12px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: transform 0.2s;
+    }
+
+    .stat-card:hover { transform: scale(1.05); }
+
+    .stat-card.total    { background: rgba(39,39,42,0.6);   border-color: rgba(63,63,70,0.6); }
+    .stat-card.pending  { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.2); }
+    .stat-card.completed{ background: rgba(52,211,153,0.1); border-color: rgba(52,211,153,0.2); }
+    .stat-card.reminders{ background: rgba(59,130,246,0.1); border-color: rgba(59,130,246,0.2); }
+
+    .stat-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-card.total     .stat-value { color: var(--foreground); }
+    .stat-card.pending   .stat-value { color: var(--amber); }
+    .stat-card.completed .stat-value { color: var(--emerald); }
+    .stat-card.reminders .stat-value { color: var(--primary); }
+
+    .stat-label {
+      font-size: 0.625rem;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted-foreground);
+    }
+
+    /* Add Task Form */
+    #add-task-form {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 16px rgba(0,0,0,0.3);
+      animation: slideDown 0.2s ease forwards;
+    }
+
+    .form-heading {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted-foreground);
+      margin-bottom: 16px;
+    }
+
+    .form-group { margin-bottom: 12px; }
+
+    .form-label {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--foreground);
+      margin-bottom: 6px;
+    }
+
+    .form-label .required { color: var(--primary); margin-left: 4px; }
+    .form-label .optional { color: var(--muted-foreground); font-weight: 400; font-size: 0.75rem; margin-left: 6px; }
+
+    .form-hint { font-size: 0.75rem; color: var(--muted-foreground); margin-bottom: 8px; }
+
+    .form-input {
+      width: 100%;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.875rem;
+      color: var(--foreground);
+      font-family: 'DM Sans', sans-serif;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .form-input::placeholder { color: rgba(113,113,122,0.6); }
+
+    .form-input:hover { border-color: rgba(63,63,70,0.8); }
+
+    .form-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(59,130,246,0.25);
+    }
+
+    .form-input.error {
+      border-color: rgba(248,113,113,0.7);
+      background: rgba(248,113,113,0.05);
+    }
+
+    .form-error {
+      display: none;
+      font-size: 0.75rem;
+      color: var(--red);
+      margin-top: 6px;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .form-error.visible { display: flex; }
+
+    /* datetime-local styling */
+    input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.6) sepia(1) saturate(3) hue-rotate(190deg);
+      cursor: pointer;
+      opacity: 0.7;
+      transition: opacity 0.15s;
+    }
+
+    input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover { opacity: 1; }
+
+    .btn-add {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--primary);
+      color: var(--primary-foreground);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.875rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.15s, opacity 0.15s;
+      margin-top: 4px;
+    }
+
+    .btn-add:hover { background: rgba(59,130,246,0.9); }
+    .btn-add:active { transform: scale(0.98); }
+    .btn-add:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+    /* Spinner */
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+
+    /* Filter Tabs */
+    #filter-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(39,39,42,0.4);
+      border: 1px solid rgba(63,63,70,0.6);
+      border-radius: var(--radius);
+      padding: 4px;
+      margin-bottom: 16px;
+    }
+
+    .filter-tab {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      font-family: 'DM Sans', sans-serif;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: transparent;
+      color: var(--muted-foreground);
+    }
+
+    .filter-tab:hover { color: var(--foreground); background: rgba(39,39,42,0.6); }
+
+    .filter-tab.active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+    }
+
+    .tab-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 4px;
+      border-radius: 9999px;
+      font-size: 0.625rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      background: var(--muted);
+      color: var(--muted-foreground);
+    }
+
+    .filter-tab.active .tab-count {
+      background: rgba(255,255,255,0.2);
+      color: var(--primary-foreground);
+    }
+
+    /* Task List */
+    #task-list-header {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 12px;
+    }
+
+    .btn-clear {
+      font-size: 0.75rem;
+      color: var(--muted-foreground);
+      background: none;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: 'DM Sans', sans-serif;
+      transition: color 0.15s;
+      padding: 0;
+    }
+
+    .btn-clear:hover { color: var(--red); }
+
+    #task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Task Card */
+    .task-card {
+      position: relative;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+      animation: taskEnter 0.25s ease forwards;
+    }
+
+    .task-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+      border-color: var(--primary);
+    }
+
+    .task-card.completed { border-color: rgba(63,63,70,0.4); opacity: 0.75; }
+    .task-card.overdue { border-color: rgba(248,113,113,0.3); }
+    .task-card.exiting { animation: taskExit 0.2s ease forwards; }
+
+    .card-inner { display: flex; align-items: flex-start; gap: 12px; }
+
+    /* Checkbox */
+    .task-toggle {
+      flex-shrink: 0;
+      margin-top: 2px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+      outline: none;
+    }
+
+    .task-toggle:hover { border-color: var(--primary); }
+    .task-toggle:focus-visible { box-shadow: 0 0 0 2px rgba(59,130,246,0.4); }
+
+    .task-toggle.done {
+      background: var(--emerald);
+      border-color: var(--emerald);
+    }
+
+    .task-toggle.done:hover { background: #6ee7b7; border-color: #6ee7b7; }
+
+    .check-icon { display: none; }
+    .task-toggle.done .check-icon { display: block; }
+
+    /* Card Content */
+    .card-content { flex: 1; min-width: 0; }
+
+    .task-title {
+      font-size: 0.875rem;
+      font-weight: 500;
+      line-height: 1.4;
+      word-break: break-word;
+      color: var(--foreground);
+      transition: all 0.2s;
+    }
+
+    .task-title.struck {
+      text-decoration: line-through;
+      text-decoration-color: var(--muted-foreground);
+      text-decoration-thickness: 2px;
+      color: var(--muted-foreground);
+    }
+
+    .card-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .meta-created {
+      font-size: 0.6875rem;
+      color: rgba(113,113,122,0.7);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .meta-reminder {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.6875rem;
+      color: rgba(113,113,122,0.8);
+    }
+
+    .card-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.625rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      border: 1px solid;
+    }
+
+    .badge .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .badge-pending   { background: rgba(245,158,11,0.1); color: var(--amber);   border-color: rgba(245,158,11,0.2); }
+    .badge-pending .dot   { background: var(--amber); }
+    .badge-completed { background: rgba(52,211,153,0.1); color: var(--emerald); border-color: rgba(52,211,153,0.2); }
+    .badge-completed .dot { background: var(--emerald); }
+    .badge-upcoming  { background: rgba(59,130,246,0.1); color: var(--primary); border-color: rgba(59,130,246,0.2); }
+    .badge-overdue   { background: rgba(248,113,113,0.1); color: var(--red);    border-color: rgba(248,113,113,0.2); }
+    .badge-notified  { background: rgba(52,211,153,0.1); color: var(--emerald); border-color: rgba(52,211,153,0.2); }
+
+    /* Card Actions */
+    .card-actions {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: 4px;
+    }
+
+    .action-btn {
+      padding: 6px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      color: var(--muted-foreground);
+      transition: all 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .action-btn:hover.toggle-btn { color: var(--emerald); background: rgba(52,211,153,0.1); }
+    .action-btn.done-toggle:hover { color: var(--amber); background: rgba(245,158,11,0.1); }
+    .action-btn:hover.delete-btn { color: var(--red); background: rgba(248,113,113,0.1); }
+    .action-btn:active { transform: scale(0.95); }
+
+    .confirm-delete {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      animation: slideDown 0.15s ease forwards;
+    }
+
+    .btn-confirm-del {
+      font-size: 0.6875rem;
+      font-weight: 600;
+      font-family: 'DM Sans', sans-serif;
+      background: var(--red);
+      color: white;
+      border: none;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.15s;
+    }
+
+    .btn-confirm-del:hover { background: #fca5a5; }
+
+    .btn-cancel-del {
+      font-size: 0.6875rem;
+      font-weight: 500;
+      font-family: 'DM Sans', sans-serif;
+      background: none;
+      color: var(--muted-foreground);
+      border: none;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: color 0.15s, background 0.15s;
+    }
+
+    .btn-cancel-del:hover { color: var(--foreground); background: rgba(39,39,42,0.6); }
+
+    /* Empty State */
+    #empty-state {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 64px 16px;
+      text-align: center;
+      animation: fadeIn 0.3s ease forwards;
+    }
+
+    #empty-state.visible { display: flex; }
+
+    .empty-icon { margin-bottom: 16px; color: rgba(113,113,122,0.4); }
+    .empty-heading { font-size: 1rem; font-weight: 600; color: var(--foreground); margin-bottom: 6px; }
+    .empty-desc { font-size: 0.875rem; color: var(--muted-foreground); max-width: 280px; line-height: 1.6; }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      padding: 24px 16px;
+      font-size: 0.75rem;
+      color: var(--muted-foreground);
+      border-top: 1px solid rgba(63,63,70,0.4);
+    }
+
+    /* Loading screen */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      background: var(--background);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      z-index: 100;
+    }
+
+    .load-spinner {
+      width: 32px;
+      height: 32px;
+      border: 2px solid var(--border);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    .load-text { font-size: 0.875rem; color: var(--muted-foreground); }
+
+    /* Animations */
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes pulseBlue {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(59,130,246,0.4); }
+      50%       { box-shadow: 0 0 0 6px rgba(59,130,246,0); }
+    }
+
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes slideOut {
+      from { opacity: 1; transform: translateX(0); }
+      to   { opacity: 0; transform: translateX(20px); }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    @keyframes taskEnter {
+      from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes taskExit {
+      from { opacity: 1; transform: scale(1); max-height: 200px; }
+      to   { opacity: 0; transform: scale(0.96); max-height: 0; margin-bottom: 0; padding: 0; overflow: hidden; }
+    }
+
+    @media (max-width: 480px) {
+      .stat-value { font-size: 1.25rem; }
+      .stat-label { font-size: 0.5625rem; }
+      main { padding-top: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="loading-screen">
+  <div class="load-spinner"></div>
+  <p class="load-text">Loading TaskFlow…</p>
+</div>
+
+<div id="bg-gradient" aria-hidden="true"></div>
+
+<div class="app-wrapper" id="app" style="display:none">
+
+  <header>
+    <div class="header-inner">
+      <div class="logo-group">
+    
+        <span class="app-name">To - Do list</span>
+      </div>
+      <div>
+        <span class="status-badge">
+          <span class="pulse-dot"></span>
+          Local Storage
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+
+    <div id="notif-banner" class="hidden" role="banner" aria-label="Notification permission request">
+      <div class="banner-icon">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+          <path d="M4.214 3.227a.75.75 0 00-1.156-.956 8.97 8.97 0 00-1.856 3.826.75.75 0 001.466.316 7.47 7.47 0 011.546-3.186zM16.942 2.271a.75.75 0 00-1.157.956 7.47 7.47 0 011.547 3.186.75.75 0 001.466-.316 8.97 8.97 0 00-1.856-3.826zM10 2a6 6 0 00-6 6v.75l-1.5 1.5a.75.75 0 000 1.06l.22.22A2.25 2.25 0 004 13v.25A2.25 2.25 0 006.25 15.5H7a3 3 0 006 0h.75A2.25 2.25 0 0016 13.25V13a2.25 2.25 0 001.28-2.47l.22-.22a.75.75 0 000-1.06L16 7.75V8a6 6 0 00-6-6z"/>
+        </svg>
+      </div>
+      <div class="banner-content">
+        <p class="banner-title">Enable reminder notifications</p>
+        <p class="banner-desc">Allow browser notifications.</p>
+      </div>
+      <div class="banner-actions">
+        <button class="btn-enable" id="btn-enable-notif">Enable</button>
+        <button class="btn-dismiss" id="btn-dismiss-notif" aria-label="Dismiss">
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
+            <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="stats-bar">
+      <div class="stat-card total">
+        <span class="stat-value" id="stat-total">0</span>
+        <span class="stat-label">Total</span>
+      </div>
+      <div class="stat-card pending">
+        <span class="stat-value" id="stat-pending">0</span>
+        <span class="stat-label">Pending</span>
+      </div>
+      <div class="stat-card completed">
+        <span class="stat-value" id="stat-completed">0</span>
+        <span class="stat-label">Completed</span>
+      </div>
+      <div class="stat-card reminders">
+        <span class="stat-value" id="stat-reminders">0</span>
+        <span class="stat-label">Reminders</span>
+      </div>
+    </div>
+
+    <div id="add-task-form">
+      <p class="form-heading">New Task</p>
+
+      <div class="form-group">
+        <label class="form-label" for="task-title">
+          Task Title<span class="required" aria-hidden="true">*</span>
+        </label>
+        <input
+          id="task-title" class="form-input" type="text" placeholder="e.g. Add new task" autocomplete="off"
+          maxlength="200"
+        />
+        <p class="form-error" id="title-error" role="alert">
+          <span id="title-error-text">Task title is required.</span>
+        </p>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="task-reminder">
+          Reminder<span class="optional">(optional)</span>
+        </label>
+        <p class="form-hint">Set a date and time.</p>
+        <input
+          id="task-reminder"
+          class="form-input"
+          type="datetime-local"
+        />
+      </div>
+
+      <button class="btn-add" id="btn-add-task">
+        
+        Add Task
+      </button>
+    </div>
+
+    <div id="filter-tabs" role="tablist" aria-label="Filter tasks by status">
+      <button class="filter-tab active" role="tab" aria-selected="true" data-filter="all">
+        All <span class="tab-count" id="count-all">0</span>
+      </button>
+      <button class="filter-tab" role="tab" aria-selected="false" data-filter="pending">
+        Pending <span class="tab-count" id="count-pending">0</span>
+      </button>
+      <button class="filter-tab" role="tab" aria-selected="false" data-filter="completed">
+        Completed <span class="tab-count" id="count-completed">0</span>
+      </button>
+    </div>
+
+    <div id="task-list-header" style="display:none">
+      <button class="btn-clear" id="btn-clear-completed">
+        <span id="clear-label">Clear 0 completed</span>
+      </button>
+    </div>
+
+    <div id="empty-state">
+      <div class="empty-icon" id="empty-icon"></div>
+      <h3 class="empty-heading" id="empty-heading">No tasks yet</h3>
+      <p class="empty-desc" id="empty-desc">Add your first task above to start tracking what needs to get done.</p>
+    </div>
+
+    <div id="task-list" role="list" aria-label="Task list"></div>
+
+  </main>
+
+  <footer>
+    <span>To - Do list </span>
+  </footer>
+
+</div>
+
+<div id="toast-container" aria-live="polite"></div>
+
+<script>
+  // ─── State ───────────────────────────────────────────────────────────────────
+  const STORAGE_KEY = 'taskflow_tasks_v1';
+  let tasks = [];
+  let filter = 'all';
+  let notifPermission = 'default';
+  let exitingIds = new Set();
+  let reminderInterval = null;
+
+  // ─── Storage ─────────────────────────────────────────────────────────────────
+  function loadTasks() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch { return []; }
+  }
+
+  function saveTasks() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); } catch {}
+  }
+
+  // ─── Toast ───────────────────────────────────────────────────────────────────
+  function showToast(message, type = 'info', duration = 3500) {
+    const container = document.getElementById('toast-container');
+    const el = document.createElement('div');
+    el.className = `toast toast-${type}`;
+    el.textContent = message;
+    container.appendChild(el);
+    setTimeout(() => {
+      el.classList.add('toast-exit');
+      setTimeout(() => el.remove(), 200);
+    }, duration);
+  }
+
+  // ─── Dates ───────────────────────────────────────────────────────────────────
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  function formatReminder(iso) {
+    try {
+      const d = new Date(iso);
+      const h = String(d.getHours()).padStart(2,'0');
+      const m = String(d.getMinutes()).padStart(2,'0');
+      return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()} at ${h}:${m}`;
+    } catch { return iso; }
+  }
+
+  function formatCreated(iso) {
+    try {
+      const d = new Date(iso);
+      const h = String(d.getHours()).padStart(2,'0');
+      const m = String(d.getMinutes()).padStart(2,'0');
+      return `${MONTHS[d.getMonth()]} ${d.getDate()} · ${h}:${m}`;
+    } catch { return ''; }
+  }
+
+  function getReminderState(task) {
+    if (!task.reminderAt) return 'none';
+    if (task.notified) return 'fired';
+    return new Date(task.reminderAt) > new Date() ? 'upcoming' : 'overdue';
+  }
+
+  // ─── Stats ───────────────────────────────────────────────────────────────────
+  function getStats() {
+    const total     = tasks.length;
+    const pending   = tasks.filter(t => t.status === 'pending').length;
+    const completed = tasks.filter(t => t.status === 'completed').length;
+    const upcoming  = tasks.filter(t => t.status === 'pending' && t.reminderAt && new Date(t.reminderAt) > new Date()).length;
+    return { total, pending, completed, upcoming };
+  }
+
+  // ─── Render Stats ────────────────────────────────────────────────────────────
+  function renderStats() {
+    const s = getStats();
+    document.getElementById('stat-total').textContent     = s.total;
+    document.getElementById('stat-pending').textContent   = s.pending;
+    document.getElementById('stat-completed').textContent = s.completed;
+    document.getElementById('stat-reminders').textContent = s.upcoming;
+
+    document.getElementById('count-all').textContent       = s.total;
+    document.getElementById('count-pending').textContent   = s.pending;
+    document.getElementById('count-completed').textContent = s.completed;
+  }
+
+  // ─── Render Clear Button ─────────────────────────────────────────────────────
+  function renderClearButton() {
+    const s = getStats();
+    const header = document.getElementById('task-list-header');
+    const clearLabel = document.getElementById('clear-label');
+    const showClear = s.completed > 0 && filter !== 'pending';
+    header.style.display = showClear ? 'flex' : 'none';
+    if (showClear) clearLabel.textContent = `Clear ${s.completed} completed`;
+  }
+
+  // ─── Render Empty State ──────────────────────────────────────────────────────
+  const EMPTY_CONFIGS = {
+    all: {
+      heading: 'No tasks',
+      desc: 'Add your first task.',
+      iconSvg: `<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>`
+    },
+    pending: {
+      heading: 'All caught up!',
+      desc: "No pending tasks.",
+      iconSvg: `<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12l2 2 4-4"/><path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`
+    },
+    completed: {
+      heading: 'No completed tasks',
+      desc: "Mark tasks",
+      iconSvg: `<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/><path d="M3 3h18v18H3z" opacity="0.2"/></svg>`
+    }
+  };
+
+  function renderEmptyState(filteredCount) {
+    const el = document.getElementById('empty-state');
+    if (filteredCount > 0) { el.classList.remove('visible'); return; }
+    const cfg = EMPTY_CONFIGS[filter];
+    document.getElementById('empty-icon').innerHTML = cfg.iconSvg;
+    document.getElementById('empty-heading').textContent = cfg.heading;
+    document.getElementById('empty-desc').textContent = cfg.desc;
+    el.classList.add('visible');
+  }
+
+  // ─── Render Task Card ────────────────────────────────────────────────────────
+  function createTaskCard(task) {
+    const isCompleted = task.status === 'completed';
+    const reminderState = getReminderState(task);
+    const isExiting = exitingIds.has(task.id);
+
+    const card = document.createElement('div');
+    card.className = `task-card${isCompleted ? ' completed' : ''}${reminderState === 'overdue' && !isCompleted ? ' overdue' : ''}${isExiting ? ' exiting' : ''}`;
+    card.setAttribute('role', 'listitem');
+    card.dataset.id = task.id;
+
+    // Reminder badge config
+    const reminderBadges = {
+      upcoming: `<span class="badge badge-upcoming">
+        <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor"><path d="M4.214 3.227a.75.75 0 00-1.156-.956 8.97 8.97 0 00-1.856 3.826.75.75 0 001.466.316 7.47 7.47 0 011.546-3.186zM16.942 2.271a.75.75 0 00-1.157.956 7.47 7.47 0 011.547 3.186.75.75 0 001.466-.316 8.97 8.97 0 00-1.856-3.826zM10 2a6 6 0 00-6 6v.75l-1.5 1.5a.75.75 0 000 1.06l.22.22A2.25 2.25 0 004 13v.25A2.25 2.25 0 006.25 15.5H7a3 3 0 006 0h.75A2.25 2.25 0 0016 13.25V13a2.25 2.25 0 001.28-2.47l.22-.22a.75.75 0 000-1.06L16 7.75V8a6 6 0 00-6-6z"/></svg>
+        Upcoming
+      </span>`,
+      overdue: `<span class="badge badge-overdue">
+        <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/></svg>
+        Overdue
+      </span>`,
+      fired: `<span class="badge badge-notified">
+        <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd"/></svg>
+        Notified
+      </span>`,
+      none: ''
+    };
+
+    const toggleTitle = isCompleted ? 'Mark as pending' : 'Mark as completed';
+
+    card.innerHTML = `
+      <div class="card-inner">
+        <button class="task-toggle${isCompleted ? ' done' : ''}" aria-label="${toggleTitle}" data-id="${task.id}">
+          <svg class="check-icon" width="12" height="12" viewBox="0 0 12 12" fill="white" aria-hidden="true">
+            <path d="M10.28 2.28L3.989 8.575 1.695 6.28A1 1 0 00.28 7.695l3 3a1 1 0 001.414 0l7-7A1 1 0 0010.28 2.28z"/>
+          </svg>
+        </button>
+        <div class="card-content">
+          <p class="task-title${isCompleted ? ' struck' : ''}">${escapeHtml(task.title)}</p>
+          <div class="card-meta">
+            <span class="meta-created">Added ${formatCreated(task.createdAt)}</span>
+            ${task.reminderAt ? `
+            <span class="meta-reminder">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M8 1.5a6.5 6.5 0 100 13A6.5 6.5 0 008 1.5zM0 8a8 8 0 1116 0A8 8 0 010 8z"/>
+                <path d="M7.25 4.75a.75.75 0 011.5 0v3.5l2.101 1.313a.75.75 0 01-.802 1.273l-2.5-1.563a.75.75 0 01-.299-.607V4.75z"/>
+              </svg>
+              ${formatReminder(task.reminderAt)}
+            </span>` : ''}
+          </div>
+          <div class="card-badges">
+            <span class="badge ${isCompleted ? 'badge-completed' : 'badge-pending'}">
+              <span class="dot"></span>
+              ${isCompleted ? 'Completed' : 'Pending'}
+            </span>
+            ${reminderBadges[reminderState] || ''}
+          </div>
+        </div>
+        <div class="card-actions">
+          <button class="action-btn toggle-btn${isCompleted ? ' done-toggle' : ''}" title="${toggleTitle}" aria-label="${toggleTitle}" data-id="${task.id}">
+            ${isCompleted
+              ? `<svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.793 2.232a.75.75 0 01-.025 1.06L3.622 7.25h10.003a5.375 5.375 0 010 10.75H10.75a.75.75 0 010-1.5h2.875a3.875 3.875 0 000-7.75H3.622l4.146 3.957a.75.75 0 01-1.036 1.085l-5.5-5.25a.75.75 0 010-1.085l5.5-5.25a.75.75 0 011.061.025z" clip-rule="evenodd"/></svg>`
+              : `<svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clip-rule="evenodd"/></svg>`
+            }
+          </button>
+          <button class="action-btn delete-btn" title="Delete task" aria-label="Delete task" data-id="${task.id}">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8.75 1A2.75 2.75 0 006 3.75v.443c-.795.077-1.584.176-2.365.298a.75.75 0 10.23 1.482l.149-.022.841 10.518A2.75 2.75 0 007.596 19h4.807a2.75 2.75 0 002.742-2.53l.841-10.52.149.023a.75.75 0 00.23-1.482A41.03 41.03 0 0014 4.193V3.75A2.75 2.75 0 0011.25 1h-2.5zM10 4c.84 0 1.673.025 2.5.075V3.75c0-.69-.56-1.25-1.25-1.25h-2.5c-.69 0-1.25.56-1.25 1.25v.325C8.327 4.025 9.16 4 10 4zM8.58 7.72a.75.75 0 00-1.5.06l.3 7.5a.75.75 0 101.5-.06l-.3-7.5zm4.34.06a.75.75 0 10-1.5-.06l-.3 7.5a.75.75 0 101.5.06l.3-7.5z" clip-rule="evenodd"/></svg>
+          </button>
+        </div>
+      </div>
+    `;
+
+    // Toggle checkbox
+    card.querySelector('.task-toggle').addEventListener('click', () => toggleTask(task.id));
+
+    // Toggle action button
+    card.querySelector('.toggle-btn').addEventListener('click', () => toggleTask(task.id));
+
+    // Delete button — inline confirm
+    const deleteBtn = card.querySelector('.delete-btn');
+    deleteBtn.addEventListener('click', () => {
+      const actions = card.querySelector('.card-actions');
+      actions.innerHTML = `
+        <div class="confirm-delete">
+          <button class="btn-confirm-del" data-id="${task.id}">Delete</button>
+          <button class="btn-cancel-del">Cancel</button>
+        </div>
+      `;
+      actions.querySelector('.btn-confirm-del').addEventListener('click', () => deleteTask(task.id));
+      actions.querySelector('.btn-cancel-del').addEventListener('click', () => renderTasks());
+    });
+
+    return card;
+  }
+
+  // ─── Render Tasks ────────────────────────────────────────────────────────────
+  function renderTasks() {
+    const list = document.getElementById('task-list');
+    list.innerHTML = '';
+
+    const filtered = tasks.filter(t => {
+      if (filter === 'pending')   return t.status === 'pending';
+      if (filter === 'completed') return t.status === 'completed';
+      return true;
+    });
+
+    filtered.forEach(task => {
+      list.appendChild(createTaskCard(task));
+    });
+
+    renderStats();
+    renderClearButton();
+    renderEmptyState(filtered.length);
+  }
+
+  // ─── Task Actions ─────────────────────────────────────────────────────────────
+  function addTask(title, reminderAt) {
+    const task = {
+      id: `task-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      title: title.trim(),
+      reminderAt,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+      notified: false,
+    };
+    tasks.unshift(task);
+    saveTasks();
+    renderTasks();
+    showToast(`✓ Task added — "${title.trim()}"`, 'success');
+  }
+
+  function toggleTask(id) {
+    tasks = tasks.map(t => {
+      if (t.id !== id) return t;
+      return {
+        ...t,
+        status: t.status === 'pending' ? 'completed' : 'pending',
+        notified: t.status === 'pending' ? t.notified : false,
+      };
+    });
+    saveTasks();
+    renderTasks();
+  }
+
+  function deleteTask(id) {
+    exitingIds.add(id);
+    renderTasks();
+    setTimeout(() => {
+      tasks = tasks.filter(t => t.id !== id);
+      exitingIds.delete(id);
+      saveTasks();
+      renderTasks();
+    }, 200);
+  }
+
+  function clearCompleted() {
+    const completedTasks = tasks.filter(t => t.status === 'completed');
+    const count = completedTasks.length;
+    completedTasks.forEach(t => exitingIds.add(t.id));
+    renderTasks();
+    setTimeout(() => {
+      tasks = tasks.filter(t => t.status !== 'completed');
+      exitingIds.clear();
+      saveTasks();
+      renderTasks();
+      showToast(`✓ Cleared ${count} completed task${count !== 1 ? 's' : ''}.`, 'success');
+    }, 220);
+  }
+
+  // ─── Reminder Polling ────────────────────────────────────────────────────────
+  function checkReminders() {
+    const now = new Date();
+    let changed = false;
+    tasks = tasks.map(task => {
+      if (task.status === 'pending' && task.reminderAt && !task.notified) {
+        if (new Date(task.reminderAt) <= now) {
+          if ('Notification' in window && Notification.permission === 'granted') {
+            try {
+              new Notification('TaskFlow Reminder', {
+                body: task.title,
+                icon: '/favicon.ico',
+                tag: task.id,
+              });
+            } catch {}
+          }
+          showToast(`⏰ Reminder: ${task.title}`, 'info', 6000);
+          changed = true;
+          return { ...task, notified: true };
+        }
+      }
+      return task;
+    });
+    if (changed) { saveTasks(); renderTasks(); }
+  }
+
+  // ─── Notification ────────────────────────────────────────────────────────────
+  function updateBannerVisibility() {
+    const banner = document.getElementById('notif-banner');
+    if (notifPermission !== 'default' || !('Notification' in window)) {
+      banner.classList.add('hidden');
+    } else {
+      banner.classList.remove('hidden');
+    }
+  }
+
+  async function requestNotifPermission() {
+    if (!('Notification' in window)) return;
+    const perm = await Notification.requestPermission();
+    notifPermission = perm;
+    updateBannerVisibility();
+    if (perm === 'granted') showToast('🔔 Notifications enabled — reminders will fire on time.', 'success');
+    else showToast('Notifications blocked. Reminders will show as toasts only.', 'error');
+  }
+
+  // ─── Helpers ─────────────────────────────────────────────────────────────────
+  function escapeHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ─── Form ────────────────────────────────────────────────────────────────────
+  function validateTitle(value) {
+    if (!value || value.trim().length === 0) return 'Task title is required.';
+    if (value.trim().length < 2) return 'Title must be at least 2 characters.';
+    if (value.length > 200) return 'Title must be under 200 characters.';
+    return null;
+  }
+
+  function showTitleError(msg) {
+    const errEl = document.getElementById('title-error');
+    const input = document.getElementById('task-title');
+    document.getElementById('title-error-text').textContent = msg;
+    errEl.classList.add('visible');
+    input.classList.add('error');
+  }
+
+  function clearTitleError() {
+    document.getElementById('title-error').classList.remove('visible');
+    document.getElementById('task-title').classList.remove('error');
+  }
+
+  // ─── Event Bindings ───────────────────────────────────────────────────────────
+  document.getElementById('btn-add-task').addEventListener('click', async () => {
+    const titleInput = document.getElementById('task-title');
+    const reminderInput = document.getElementById('task-reminder');
+    const btn = document.getElementById('btn-add-task');
+
+    clearTitleError();
+    const err = validateTitle(titleInput.value);
+    if (err) { showTitleError(err); titleInput.focus(); return; }
+
+    btn.disabled = true;
+    btn.innerHTML = `<div class="spinner"></div> Adding…`;
+
+    await new Promise(r => setTimeout(r, 120));
+
+    const reminderAt = reminderInput.value
+      ? new Date(reminderInput.value).toISOString()
+      : null;
+
+    addTask(titleInput.value, reminderAt);
+
+    titleInput.value = '';
+    reminderInput.value = '';
+    btn.disabled = false;
+    btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z"/></svg> Add Task`;
+    setTimeout(() => titleInput.focus(), 50);
+  });
+
+  // Enter key in title field
+  document.getElementById('task-title').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('btn-add-task').click();
+  });
+
+  // Clear title error on input
+  document.getElementById('task-title').addEventListener('input', clearTitleError);
+
+  // Filter tabs
+  document.querySelectorAll('.filter-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      filter = btn.dataset.filter;
+      document.querySelectorAll('.filter-tab').forEach(b => {
+        b.classList.remove('active');
+        b.setAttribute('aria-selected', 'false');
+      });
+      btn.classList.add('active');
+      btn.setAttribute('aria-selected', 'true');
+      renderTasks();
+    });
+  });
+
+  // Clear completed
+  document.getElementById('btn-clear-completed').addEventListener('click', clearCompleted);
+
+  // Notification banner
+  document.getElementById('btn-enable-notif').addEventListener('click', requestNotifPermission);
+  document.getElementById('btn-dismiss-notif').addEventListener('click', () => {
+    document.getElementById('notif-banner').classList.add('hidden');
+  });
+
+  // ─── Init ─────────────────────────────────────────────────────────────────────
+  window.addEventListener('DOMContentLoaded', () => {
+    tasks = loadTasks();
+
+    if ('Notification' in window) notifPermission = Notification.permission;
+
+    updateBannerVisibility();
+    renderTasks();
+
+    // Hide loading screen
+    document.getElementById('loading-screen').style.display = 'none';
+    document.getElementById('app').style.display = '';
+
+    // Start reminder polling
+    checkReminders();
+    reminderInterval = setInterval(checkReminders, 30_000);
+  });
+</script>
+</body>
+</html>
